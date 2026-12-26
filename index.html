@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14151c">
+  <title>Dots</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="hud">
+    <div class="stat"><span class="label">Pisteet</span><span id="score">0</span></div>
+    <div class="stat"><span class="label">Siirrot</span><span id="moves">30</span></div>
+    <div class="stat"><span class="label">Paras</span><span id="best">0</span></div>
+  </header>
+  <main id="board"><canvas id="canvas"></canvas></main>
+  <div id="overlay" hidden>
+    <div class="card">
+      <h1>Peli ohi</h1>
+      <p>Pisteet: <strong id="final-score">0</strong></p>
+      <p id="new-best" hidden>Uusi ennätys!</p>
+      <button id="restart" type="button">Pelaa uudelleen</button>
+    </div>
+  </div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
