@@ -1,6 +1,7 @@
 import { createGame, extendPath, applyMove, MOVES } from './game.js';
 import { createRenderer } from './render.js';
 import { registerServiceWorker } from './pwa.js';
+import { serializeSave, parseSave } from './save.js';
 import {
   unlockAudio, isMuted, setMuted,
   playSelect, playBacktrack, playPop, playLoop, playGameOver,
@@ -25,6 +26,7 @@ const MODES = {
 };
 
 const HELP_SEEN_KEY = 'dots.help-seen';
+const SAVE_KEY = 'dots.save';
 
 const canvas = document.getElementById('canvas');
 const scoreEl = document.getElementById('score');
@@ -58,6 +60,7 @@ let path = [];
 let busy = false;
 let over = false; // game has ended or is ending once animations finish
 let startedAt = null; // set on the first touch, so thinking time is free
+let pausedAt = null; // clock is frozen (app in background or game restored) until the next touch
 let finishMs = null; // sprint: time at which the target was reached
 let extraMs = 0; // rush: time earned so far
 let nextBonusAt = 0; // rush: score that earns the next time bonus
@@ -91,7 +94,50 @@ function saveBest(key, value) {
 
 function elapsedMs() {
   if (startedAt === null) return 0;
-  return finishMs ?? performance.now() - startedAt;
+  return finishMs ?? ((pausedAt ?? performance.now()) - startedAt);
+}
+
+function pauseClock() {
+  if (startedAt !== null && !over && pausedAt === null) pausedAt = performance.now();
+}
+
+function resumeClock() {
+  if (pausedAt === null) return;
+  startedAt += performance.now() - pausedAt;
+  pausedAt = null;
+}
+
+function saveGame() {
+  if (startedAt === null || over) return;
+  try {
+    localStorage.setItem(SAVE_KEY, serializeSave({
+      mode: modeId,
+      grid: game.grid,
+      score: game.score,
+      moves: game.moves,
+      elapsedMs: elapsedMs(),
+      extraMs,
+      nextBonusAt,
+    }));
+  } catch {
+    // Storage may be blocked; the game is then simply not restorable.
+  }
+}
+
+function clearSave() {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch {
+    // Nothing to clear if storage is unavailable.
+  }
+}
+
+function loadSave() {
+  try {
+    return parseSave(localStorage.getItem(SAVE_KEY), Object.keys(MODES));
+  } catch {
+    return null;
+  }
 }
 
 function formatTime(ms) {
@@ -106,11 +152,12 @@ function updateHud() {
   const goal = m.target ?? (m.startMs ? nextBonusAt : null);
   scoreEl.textContent = goal ? `${game.score}/${goal}` : game.score;
   const limit = timeLimitMs();
+  const clockLabel = pausedAt !== null ? 'Tauko' : 'Aika';
   if (limit !== null) {
-    movesLabelEl.textContent = 'Aika';
+    movesLabelEl.textContent = clockLabel;
     movesEl.textContent = Math.max(0, Math.ceil((limit - elapsedMs()) / 1000));
   } else if (m.target) {
-    movesLabelEl.textContent = 'Aika';
+    movesLabelEl.textContent = clockLabel;
     movesEl.textContent = formatTime(elapsedMs());
   } else {
     movesLabelEl.textContent = 'Siirrot';
@@ -126,10 +173,12 @@ function startGame(id = modeId) {
   busy = false;
   over = false;
   startedAt = null;
+  pausedAt = null;
   finishMs = null;
   extraMs = 0;
   nextBonusAt = mode().bonusEvery ?? 0;
   bonusPopEl.textContent = '';
+  clearSave();
   best = loadBest(mode().bestKey);
   renderer.setPath(path);
   renderer.sync(game.grid);
@@ -138,11 +187,26 @@ function startGame(id = modeId) {
   updateHud();
 }
 
+// Puts a saved game back on the board. The clock stays frozen until the first touch.
+function restoreGame(saved) {
+  startGame(saved.mode);
+  game.grid = saved.grid;
+  game.score = saved.score;
+  game.moves = saved.moves;
+  extraMs = saved.extraMs;
+  nextBonusAt = saved.nextBonusAt;
+  startedAt = performance.now() - saved.elapsedMs;
+  pausedAt = performance.now();
+  renderer.sync(game.grid);
+  updateHud();
+}
+
 function updateMuteButton() {
   muteBtn.textContent = isMuted() ? '\u{1F507}' : '\u{1F50A}';
 }
 
 function endGame() {
+  clearSave();
   playGameOver();
   const m = mode();
   const value = m.target ? finishMs : game.score;
@@ -189,6 +253,8 @@ async function commit() {
   }
   if (game.moves <= 0) over = true;
   if (m.startMs) awardTime(m, result);
+  if (over) clearSave();
+  else saveGame();
 
   if (navigator.vibrate) navigator.vibrate(10);
   const last = result.cleared[result.cleared.length - 1];
@@ -209,6 +275,7 @@ function tick() {
   const limit = timeLimitMs();
   if (limit !== null && elapsedMs() >= limit) {
     over = true;
+    clearSave();
     path = [];
     renderer.setPath(path);
     if (!busy) endGame();
@@ -233,6 +300,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const cell = renderer.cellAt(e.clientX, e.clientY);
   if (!cell) return;
   unlockAudio();
+  resumeClock();
   if (startedAt === null) startedAt = performance.now();
   canvas.setPointerCapture(e.pointerId);
   path = [cell];
@@ -316,9 +384,25 @@ function helpSeen() {
   }
 }
 
+// Leaving the app freezes the clock and saves the game; it restarts on the next touch.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  path = [];
+  renderer.setPath(path);
+  pauseClock();
+  saveGame();
+  updateHud();
+});
+window.addEventListener('pagehide', saveGame);
+
 updateMuteButton();
-startGame();
-menu.hidden = false;
+const saved = loadSave();
+if (saved) {
+  restoreGame(saved);
+} else {
+  startGame();
+  menu.hidden = false;
+}
 helpScreen.hidden = helpSeen();
 setInterval(tick, 100);
 
