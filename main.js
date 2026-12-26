@@ -15,6 +15,8 @@ const MODES = {
   sprint: { bestKey: 'dots.best.sprint', target: 300 },
 };
 
+const HELP_SEEN_KEY = 'dots.help-seen';
+
 const canvas = document.getElementById('canvas');
 const scoreEl = document.getElementById('score');
 const movesLabelEl = document.getElementById('moves-label');
@@ -32,6 +34,9 @@ const menuBtn = document.getElementById('menu-btn');
 const menuCloseBtn = document.getElementById('menu-close');
 const resetBtn = document.getElementById('reset');
 const muteBtn = document.getElementById('mute');
+const helpScreen = document.getElementById('help');
+const helpBtn = document.getElementById('help-btn');
+const helpCloseBtn = document.getElementById('help-close');
 const updateBar = document.getElementById('update');
 const updateBtn = document.getElementById('update-btn');
 
@@ -249,9 +254,31 @@ muteBtn.addEventListener('click', () => {
   updateMuteButton();
 });
 
+helpBtn.addEventListener('click', () => {
+  helpScreen.hidden = false;
+});
+
+helpCloseBtn.addEventListener('click', () => {
+  helpScreen.hidden = true;
+  try {
+    localStorage.setItem(HELP_SEEN_KEY, '1');
+  } catch {
+    // Storage may be blocked; the help is then shown on every visit.
+  }
+});
+
+function helpSeen() {
+  try {
+    return localStorage.getItem(HELP_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 updateMuteButton();
 startGame();
 menu.hidden = false;
+helpScreen.hidden = helpSeen();
 setInterval(tick, 100);
 
 registerServiceWorker((applyUpdate) => {

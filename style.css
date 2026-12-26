@@ -190,3 +190,34 @@ button.secondary {
   padding: 8px 18px;
   font-size: 16px;
 }
+
+.help-card {
+  max-width: 420px;
+  max-height: 85vh;
+  margin: 0 16px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.help-card h1 {
+  text-align: center;
+}
+
+.help-card h2 {
+  margin: 16px 0 4px;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8b90a3;
+}
+
+.help-card ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.help-card li {
+  margin: 4px 0;
+}
