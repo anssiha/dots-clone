@@ -1,102 +1,193 @@
-import { createGame, extendPath, applyMove } from './game.js';
+import { createGame, extendPath, applyMove, MOVES } from './game.js';
 import { createRenderer } from './render.js';
+import {
+  unlockAudio, isMuted, setMuted,
+  playSelect, playBacktrack, playPop, playLoop, playGameOver,
+} from './audio.js';
 
-const BEST_KEY = 'dots.best';
+// moves:  fixed number of moves, highest score wins
+// time:   fixed time, highest score wins
+// sprint: reach a score as fast as possible, lowest time wins
+const MODES = {
+  moves: { bestKey: 'dots.best', moves: MOVES },
+  time: { bestKey: 'dots.best.time', durationMs: 60000 },
+  sprint: { bestKey: 'dots.best.sprint', target: 300 },
+};
 
 const canvas = document.getElementById('canvas');
 const scoreEl = document.getElementById('score');
+const movesLabelEl = document.getElementById('moves-label');
 const movesEl = document.getElementById('moves');
 const bestEl = document.getElementById('best');
 const overlay = document.getElementById('overlay');
+const resultTitleEl = document.getElementById('result-title');
+const resultLabelEl = document.getElementById('result-label');
 const finalScoreEl = document.getElementById('final-score');
 const newBestEl = document.getElementById('new-best');
 const restartBtn = document.getElementById('restart');
+const toMenuBtn = document.getElementById('to-menu');
+const menu = document.getElementById('menu');
+const menuBtn = document.getElementById('menu-btn');
+const menuCloseBtn = document.getElementById('menu-close');
+const resetBtn = document.getElementById('reset');
+const muteBtn = document.getElementById('mute');
 
 const renderer = createRenderer(canvas);
 
+let modeId = 'moves';
 let game;
 let path = [];
 let busy = false;
-let best = loadBest();
+let over = false; // game has ended or is ending once animations finish
+let startedAt = null; // set on the first touch, so thinking time is free
+let finishMs = null; // sprint: time at which the target was reached
+let best = 0;
 
-function loadBest() {
+const mode = () => MODES[modeId];
+
+function loadBest(key) {
   try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
+    return Number(localStorage.getItem(key)) || 0;
   } catch {
     return 0;
   }
 }
 
-function saveBest(value) {
+function saveBest(key, value) {
   try {
-    localStorage.setItem(BEST_KEY, String(value));
+    localStorage.setItem(key, String(value));
   } catch {
     // Storage may be blocked (private mode); best score is then session-only.
   }
 }
 
-function updateHud() {
-  scoreEl.textContent = game.score;
-  movesEl.textContent = game.moves;
-  bestEl.textContent = best;
+function elapsedMs() {
+  if (startedAt === null) return 0;
+  return finishMs ?? performance.now() - startedAt;
 }
 
-function startGame() {
-  game = createGame();
+function formatTime(ms) {
+  const tenths = Math.floor(ms / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = Math.floor((tenths % 600) / 10);
+  return `${minutes}:${String(seconds).padStart(2, '0')}.${tenths % 10}`;
+}
+
+function updateHud() {
+  const m = mode();
+  scoreEl.textContent = m.target ? `${game.score}/${m.target}` : game.score;
+  if (m.durationMs) {
+    movesLabelEl.textContent = 'Aika';
+    movesEl.textContent = Math.max(0, Math.ceil((m.durationMs - elapsedMs()) / 1000));
+  } else if (m.target) {
+    movesLabelEl.textContent = 'Aika';
+    movesEl.textContent = formatTime(elapsedMs());
+  } else {
+    movesLabelEl.textContent = 'Siirrot';
+    movesEl.textContent = game.moves;
+  }
+  bestEl.textContent = m.target ? (best ? formatTime(best) : '–') : best;
+}
+
+function startGame(id = modeId) {
+  modeId = id;
+  game = createGame(Math.random, mode().moves ?? Infinity);
   path = [];
   busy = false;
+  over = false;
+  startedAt = null;
+  finishMs = null;
+  best = loadBest(mode().bestKey);
   renderer.setPath(path);
   renderer.sync(game.grid);
   overlay.hidden = true;
+  menu.hidden = true;
   updateHud();
 }
 
+function updateMuteButton() {
+  muteBtn.textContent = isMuted() ? '\u{1F507}' : '\u{1F50A}';
+}
+
 function endGame() {
-  const isNewBest = game.score > best;
+  playGameOver();
+  const m = mode();
+  const value = m.target ? finishMs : game.score;
+  const isNewBest = m.target ? (best === 0 || value < best) : value > best;
   if (isNewBest) {
-    best = game.score;
-    saveBest(best);
+    best = value;
+    saveBest(m.bestKey, best);
   }
   updateHud();
-  finalScoreEl.textContent = game.score;
+  resultTitleEl.textContent = m.target ? 'Valmis!' : 'Peli ohi';
+  resultLabelEl.textContent = m.target ? 'Aika' : 'Pisteet';
+  finalScoreEl.textContent = m.target ? formatTime(value) : value;
   newBestEl.hidden = !isNewBest;
   overlay.hidden = false;
 }
 
 async function commit() {
+  const color = path.length > 0 ? game.grid[path[0].r][path[0].c] : 0;
   const result = applyMove(game, path);
   path = [];
   renderer.setPath(path);
   if (!result) return;
 
   busy = true;
+  const m = mode();
+  if (m.target && game.score >= m.target) {
+    finishMs = performance.now() - startedAt;
+    over = true;
+  }
+  if (game.moves <= 0) over = true;
+
   if (navigator.vibrate) navigator.vibrate(10);
   const last = result.cleared[result.cleared.length - 1];
   renderer.floatText(`+${result.gained}`, last.r, last.c);
+  if (result.loop) playLoop();
+  else playPop(result.cleared.length);
   updateHud();
-  await renderer.pop(result.cleared);
+  await renderer.pop(result.cleared, { loop: result.loop, color });
   await renderer.fall(result.falls, game.grid);
   busy = false;
-  if (game.moves <= 0) endGame();
+  if (over) endGame();
+}
+
+// Runs every 100 ms: refreshes the clock and ends a time game when it runs out.
+function tick() {
+  if (startedAt === null || over) return;
+  updateHud();
+  const { durationMs } = mode();
+  if (durationMs && elapsedMs() >= durationMs) {
+    over = true;
+    path = [];
+    renderer.setPath(path);
+    if (!busy) endGame();
+  }
 }
 
 function onMove(e) {
-  if (busy || path.length === 0) return;
+  if (busy || over || path.length === 0) return;
   const cell = renderer.cellAt(e.clientX, e.clientY);
   if (!cell) return;
   const next = extendPath(game.grid, path, cell);
   if (next !== path) {
+    if (next.length > path.length) playSelect(next.length);
+    else playBacktrack();
     path = next;
     renderer.setPath(path);
   }
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (busy || game.moves <= 0) return;
+  if (busy || over) return;
   const cell = renderer.cellAt(e.clientX, e.clientY);
   if (!cell) return;
+  unlockAudio();
+  if (startedAt === null) startedAt = performance.now();
   canvas.setPointerCapture(e.pointerId);
   path = [cell];
+  playSelect(1);
   renderer.setPath(path);
 });
 
@@ -117,6 +208,45 @@ canvas.addEventListener('pointercancel', () => {
   renderer.setPath(path);
 });
 
-restartBtn.addEventListener('click', startGame);
+// Asks before throwing away a game that has been started and not finished.
+function confirmDiscard() {
+  if (startedAt === null || over) return true;
+  return confirm('Aloitetaanko peli alusta? Nykyinen peli menetetään.');
+}
 
+restartBtn.addEventListener('click', () => startGame());
+
+toMenuBtn.addEventListener('click', () => {
+  menu.hidden = false;
+});
+
+resetBtn.addEventListener('click', () => {
+  if (busy || !confirmDiscard()) return;
+  startGame();
+});
+
+menuBtn.addEventListener('click', () => {
+  menu.hidden = false;
+});
+
+menuCloseBtn.addEventListener('click', () => {
+  menu.hidden = true;
+});
+
+for (const btn of document.querySelectorAll('.mode-btn')) {
+  btn.addEventListener('click', () => {
+    if (busy || !confirmDiscard()) return;
+    startGame(btn.dataset.mode);
+  });
+}
+
+muteBtn.addEventListener('click', () => {
+  setMuted(!isMuted());
+  unlockAudio();
+  updateMuteButton();
+});
+
+updateMuteButton();
 startGame();
+menu.hidden = false;
+setInterval(tick, 100);

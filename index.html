@@ -10,16 +10,37 @@
 <body>
   <header id="hud">
     <div class="stat"><span class="label">Pisteet</span><span id="score">0</span></div>
-    <div class="stat"><span class="label">Siirrot</span><span id="moves">30</span></div>
+    <div class="stat"><span class="label" id="moves-label">Siirrot</span><span id="moves">30</span></div>
     <div class="stat"><span class="label">Paras</span><span id="best">0</span></div>
+    <div class="tools">
+      <button id="mute" class="icon-btn" type="button" aria-label="Äänet"></button>
+      <button id="menu-btn" class="icon-btn" type="button" aria-label="Valikko">&#9776;</button>
+      <button id="reset" class="icon-btn" type="button" aria-label="Aloita alusta">&#8635;</button>
+    </div>
   </header>
   <main id="board"><canvas id="canvas"></canvas></main>
   <div id="overlay" hidden>
     <div class="card">
-      <h1>Peli ohi</h1>
-      <p>Pisteet: <strong id="final-score">0</strong></p>
+      <h1 id="result-title">Peli ohi</h1>
+      <p><span id="result-label">Pisteet</span>: <strong id="final-score">0</strong></p>
       <p id="new-best" hidden>Uusi ennätys!</p>
       <button id="restart" type="button">Pelaa uudelleen</button>
+      <button id="to-menu" class="secondary" type="button">Valikko</button>
+    </div>
+  </div>
+  <div id="menu" class="scrim">
+    <div class="card">
+      <h1>Dots</h1>
+      <button class="mode-btn" data-mode="moves" type="button">
+        <strong>Siirrot</strong><span>30 siirtoa, mahdollisimman paljon pisteitä</span>
+      </button>
+      <button class="mode-btn" data-mode="time" type="button">
+        <strong>Aikapeli</strong><span>60 sekuntia, mahdollisimman paljon pisteitä</span>
+      </button>
+      <button class="mode-btn" data-mode="sprint" type="button">
+        <strong>Pikamatka</strong><span>300 pistettä mahdollisimman nopeasti</span>
+      </button>
+      <button id="menu-close" class="secondary" type="button">Sulje</button>
     </div>
   </div>
   <script type="module" src="main.js"></script>

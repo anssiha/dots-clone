@@ -4,13 +4,17 @@ export const SIZE = 6;
 export const COLOR_COUNT = 5;
 export const MOVES = 30;
 export const LOOP_MULTIPLIER = 2;
+// Paths of this many distinct dots or more earn LONG_PATH_BONUS per extra dot.
+export const LONG_PATH_FROM = 5;
+export const LONG_PATH_BONUS = 2;
 
-export function createGame(rng = Math.random) {
+// `moves` may be Infinity for modes that end on a timer or a score goal instead.
+export function createGame(rng = Math.random, moves = MOVES) {
   const grid = [];
   for (let r = 0; r < SIZE; r++) {
     grid.push(Array.from({ length: SIZE }, () => randomColor(rng)));
   }
-  return { grid, score: 0, moves: MOVES, rng };
+  return { grid, score: 0, moves, rng };
 }
 
 function randomColor(rng) {
@@ -91,14 +95,16 @@ export function clearSet(grid, path) {
 }
 
 // Commits a path. Mutates `game`. Returns what the renderer needs to animate:
-//  cleared: cells removed, gained: points, loop: boolean,
+//  cleared: cells removed, gained: points (incl. long-path bonus), loop: boolean,
 //  falls: [{ c, fromR, toR, color }] (fromR < 0 for newly spawned dots)
 export function applyMove(game, path) {
   if (path.length < 2 || game.moves <= 0) return null;
   const { grid, rng } = game;
   const loop = findLoops(path).length > 0;
   const cleared = clearSet(grid, path);
-  const gained = cleared.length * (loop ? LOOP_MULTIPLIER : 1);
+  const uniqueInPath = new Set(path.map((p) => p.r * SIZE + p.c)).size;
+  const bonus = uniqueInPath >= LONG_PATH_FROM ? (uniqueInPath - LONG_PATH_FROM + 1) * LONG_PATH_BONUS : 0;
+  const gained = cleared.length * (loop ? LOOP_MULTIPLIER : 1) + bonus;
 
   for (const { r, c } of cleared) grid[r][c] = null;
 
@@ -121,5 +127,5 @@ export function applyMove(game, path) {
 
   game.score += gained;
   game.moves -= 1;
-  return { cleared, gained, loop, falls };
+  return { cleared, gained, bonus, loop, falls };
 }

@@ -25,14 +25,17 @@ body {
 #hud {
   display: flex;
   justify-content: space-around;
-  padding: 16px 16px 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 12px 8px;
 }
 
 .stat {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 72px;
+  min-width: 60px;
 }
 
 .label {
@@ -62,7 +65,8 @@ body {
   touch-action: none;
 }
 
-#overlay {
+#overlay,
+.scrim {
   position: fixed;
   inset: 0;
   display: flex;
@@ -71,7 +75,8 @@ body {
   background: rgba(10, 11, 16, 0.78);
 }
 
-#overlay[hidden] {
+#overlay[hidden],
+.scrim[hidden] {
   display: none;
 }
 
@@ -107,4 +112,56 @@ button {
   border: 0;
   border-radius: 999px;
   cursor: pointer;
+}
+
+.tools {
+  display: flex;
+  gap: 8px;
+}
+
+.icon-btn {
+  margin: 0;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  line-height: 1;
+  color: #eceef5;
+  background: #1f212c;
+}
+
+.card button {
+  display: block;
+  width: 100%;
+}
+
+button.secondary {
+  color: #eceef5;
+  background: transparent;
+  border: 1px solid #3a3d4d;
+}
+
+.mode-btn {
+  margin-top: 10px;
+  padding: 12px 16px;
+  text-align: left;
+  border-radius: 14px;
+}
+
+.mode-btn strong {
+  display: block;
+  font-size: 18px;
+}
+
+.mode-btn span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: #4a4d5e;
+}
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
 }

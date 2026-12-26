@@ -4,6 +4,8 @@ export const PALETTE = ['#e4572e', '#29b6f6', '#f9c80e', '#43aa8b', '#b565d9'];
 
 const POP_MS = 160;
 const FALL_MS = 280;
+const PULSE_MS = 260;
+const FLASH_MS = 450;
 const HIT_RADIUS = 0.4; // fraction of a cell, measured from the dot center
 
 const easeOut = (t) => 1 - (1 - t) ** 3;
@@ -27,6 +29,7 @@ export function createRenderer(canvas) {
   let path = [];
   let grid = null;
   let floaters = []; // { x, y, text, age }
+  let flashes = []; // { color, start } full-board color flash after a loop
   let cell = 0;
   let originX = 0;
   let originY = 0;
@@ -74,8 +77,15 @@ export function createRenderer(canvas) {
     return { r, c };
   }
 
-  async function pop(cells) {
+  // For a loop, flash the board in the loop color and pulse the dots first.
+  async function pop(cells, { loop = false, color = 0 } = {}) {
     const hit = sprites.filter((sp) => cells.some((p) => p.r === sp.r && p.c === sp.c));
+    if (loop) {
+      flashes.push({ color: PALETTE[color], start: performance.now() });
+      await tween(PULSE_MS, (t) => {
+        for (const sp of hit) sp.s = 1 + 0.35 * Math.sin(t * Math.PI);
+      });
+    }
     await tween(POP_MS, (t) => {
       for (const sp of hit) sp.s = 1 - easeOut(t);
     });
@@ -150,6 +160,15 @@ export function createRenderer(canvas) {
       // Selected dots grow a little.
       for (const p of path) drawDot(centerX(p.c), centerY(p.r), color, 1.15);
     }
+
+    const now = performance.now();
+    flashes = flashes.filter((f) => now - f.start < FLASH_MS);
+    for (const f of flashes) {
+      ctx.globalAlpha = 0.35 * (1 - (now - f.start) / FLASH_MS);
+      ctx.fillStyle = f.color;
+      ctx.fillRect(originX, originY, cell * SIZE, cell * SIZE);
+    }
+    ctx.globalAlpha = 1;
     ctx.restore();
 
     ctx.font = `700 ${Math.round(cell * 0.4)}px system-ui, sans-serif`;

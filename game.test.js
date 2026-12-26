@@ -95,3 +95,22 @@ test('applyMove ignores single dot and finished game', () => {
   game.moves = 0;
   assert.equal(applyMove(game, [cell(0, 0), cell(0, 1)]), null);
 });
+
+test('applyMove: long path earns bonus', () => {
+  const game = createGame(() => 0.99);
+  game.grid = gridOf((r) => (r === 0 ? 0 : 1));
+  const row = [0, 1, 2, 3, 4].map((c) => cell(0, c));
+  const result = applyMove(game, row);
+  assert.equal(result.bonus, 2);
+  assert.equal(result.gained, 5 + 2);
+  const six = [0, 1, 2, 3, 4, 5].map((c) => cell(1, c));
+  game.grid = gridOf((r) => (r === 1 ? 0 : 1));
+  assert.equal(applyMove(game, six).bonus, 4);
+});
+
+test('createGame accepts unlimited moves', () => {
+  const game = createGame(() => 0.5, Infinity);
+  game.grid = gridOf(() => 1);
+  applyMove(game, [cell(0, 0), cell(0, 1)]);
+  assert.equal(game.moves, Infinity);
+});
