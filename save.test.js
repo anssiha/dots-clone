@@ -7,7 +7,7 @@ const MODES = ['moves', 'time', 'sprint', 'rush'];
 const grid = () => Array.from({ length: SIZE }, () => Array(SIZE).fill(1));
 const state = (over = {}) => ({
   mode: 'moves', grid: grid(), score: 12, moves: 20,
-  elapsedMs: 4500, extraMs: 0, nextBonusAt: 0, ...over,
+  elapsedMs: 4500, extraMs: 0, nextBonusAt: 0, bonusGap: 0, ...over,
 });
 
 test('round trip keeps the state', () => {

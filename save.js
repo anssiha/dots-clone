@@ -3,7 +3,7 @@
 
 import { SIZE, COLOR_COUNT } from './game.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 const isCount = (n) => Number.isInteger(n) && n >= 0;
 
@@ -31,7 +31,7 @@ export function parseSave(text, modeIds) {
     data.grid.every((row) => Array.isArray(row) && row.length === SIZE &&
       row.every((v) => Number.isInteger(v) && v >= 0 && v < COLOR_COUNT));
   const movesOk = data.moves === null || (Number.isInteger(data.moves) && data.moves > 0);
-  const numbersOk = isCount(data.score) && isCount(data.nextBonusAt) &&
+  const numbersOk = isCount(data.score) && isCount(data.nextBonusAt) && isCount(data.bonusGap) &&
     Number.isFinite(data.elapsedMs) && data.elapsedMs >= 0 &&
     Number.isFinite(data.extraMs) && data.extraMs >= 0;
   if (!gridOk || !movesOk || !numbersOk) return null;
@@ -44,5 +44,6 @@ export function parseSave(text, modeIds) {
     elapsedMs: data.elapsedMs,
     extraMs: data.extraMs,
     nextBonusAt: data.nextBonusAt,
+    bonusGap: data.bonusGap,
   };
 }

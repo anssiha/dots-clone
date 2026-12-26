@@ -1,6 +1,6 @@
 // The VERSION line is rewritten by scripts/stamp-version.js from a hash of the
 // files below, so every change to the game gets a new cache and an update prompt.
-const VERSION = 'f80aa2fa52';
+const VERSION = '59652b37a3';
 const CACHE = `plink-${VERSION}`;
 
 const ASSETS = [

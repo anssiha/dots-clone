@@ -10,8 +10,9 @@ import {
 // moves:  fixed number of moves, highest score wins
 // time:   fixed time, highest score wins
 // sprint: reach a score as fast as possible, lowest time wins
-// rush:   start with little time; every `bonusEvery` points and every loop
-//         earns more, highest score wins
+// rush:   start with little time; reaching a score threshold and every loop
+//         earns more, highest score wins. Each gap between thresholds is
+//         `bonusGrowth` points longer than the last, so the game always ends.
 const MODES = {
   moves: { bestKey: 'dots.best', moves: MOVES },
   time: { bestKey: 'dots.best.time', durationMs: 60000 },
@@ -20,6 +21,7 @@ const MODES = {
     bestKey: 'dots.best.rush',
     startMs: 30000,
     bonusEvery: 50,
+    bonusGrowth: 10,
     bonusMs: 10000,
     loopBonusMs: 3000,
   },
@@ -64,6 +66,7 @@ let pausedAt = null; // clock is frozen (app in background or game restored) unt
 let finishMs = null; // sprint: time at which the target was reached
 let extraMs = 0; // rush: time earned so far
 let nextBonusAt = 0; // rush: score that earns the next time bonus
+let bonusGap = 0; // rush: points between the last threshold and nextBonusAt
 let best = 0;
 
 const mode = () => MODES[modeId];
@@ -118,6 +121,7 @@ function saveGame() {
       elapsedMs: elapsedMs(),
       extraMs,
       nextBonusAt,
+      bonusGap,
     }));
   } catch {
     // Storage may be blocked; the game is then simply not restorable.
@@ -177,6 +181,7 @@ function startGame(id = modeId) {
   finishMs = null;
   extraMs = 0;
   nextBonusAt = mode().bonusEvery ?? 0;
+  bonusGap = nextBonusAt;
   bonusPopEl.textContent = '';
   clearSave();
   best = loadBest(mode().bestKey);
@@ -195,6 +200,7 @@ function restoreGame(saved) {
   game.moves = saved.moves;
   extraMs = saved.extraMs;
   nextBonusAt = saved.nextBonusAt;
+  bonusGap = saved.bonusGap;
   startedAt = performance.now() - saved.elapsedMs;
   pausedAt = performance.now();
   renderer.sync(game.grid);
@@ -223,12 +229,13 @@ function endGame() {
   overlay.hidden = false;
 }
 
-// Rush mode: add time for loops and for every `bonusEvery` points reached.
+// Rush mode: add time for loops and for each score threshold reached.
 function awardTime(m, result) {
   let earned = result.loop ? m.loopBonusMs : 0;
   while (game.score >= nextBonusAt) {
     earned += m.bonusMs;
-    nextBonusAt += m.bonusEvery;
+    bonusGap += m.bonusGrowth;
+    nextBonusAt += bonusGap;
   }
   if (earned === 0) return;
   extraMs += earned;
