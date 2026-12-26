@@ -1,5 +1,6 @@
 import { createGame, extendPath, applyMove, MOVES } from './game.js';
 import { createRenderer } from './render.js';
+import { registerServiceWorker } from './pwa.js';
 import {
   unlockAudio, isMuted, setMuted,
   playSelect, playBacktrack, playPop, playLoop, playGameOver,
@@ -31,6 +32,8 @@ const menuBtn = document.getElementById('menu-btn');
 const menuCloseBtn = document.getElementById('menu-close');
 const resetBtn = document.getElementById('reset');
 const muteBtn = document.getElementById('mute');
+const updateBar = document.getElementById('update');
+const updateBtn = document.getElementById('update-btn');
 
 const renderer = createRenderer(canvas);
 
@@ -250,3 +253,8 @@ updateMuteButton();
 startGame();
 menu.hidden = false;
 setInterval(tick, 100);
+
+registerServiceWorker((applyUpdate) => {
+  updateBar.hidden = false;
+  updateBtn.addEventListener('click', applyUpdate, { once: true });
+});

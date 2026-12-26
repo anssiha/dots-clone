@@ -1,0 +1,3 @@
+#!/bin/sh
+# Keeps the service worker cache version in step with the files it caches.
+node scripts/stamp-version.js && git add sw.js

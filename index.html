@@ -4,7 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#14151c">
-  <title>Dots</title>
+  <title>Plink</title>
+  <meta name="description" content="Connect same-colored dots, close loops, clear the board.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Plink">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,7 +38,7 @@
   </div>
   <div id="menu" class="scrim">
     <div class="card">
-      <h1>Dots</h1>
+      <h1>Plink</h1>
       <button class="mode-btn" data-mode="moves" type="button">
         <strong>Siirrot</strong><span>30 siirtoa, mahdollisimman paljon pisteitä</span>
       </button>
@@ -42,6 +50,10 @@
       </button>
       <button id="menu-close" class="secondary" type="button">Sulje</button>
     </div>
+  </div>
+  <div id="update" hidden>
+    <span>Uusi versio saatavilla</span>
+    <button id="update-btn" type="button">Päivitä</button>
   </div>
   <script type="module" src="main.js"></script>
 </body>

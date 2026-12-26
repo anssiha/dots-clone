@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test game.test.js",
-    "start": "python3 -m http.server 8000"
+    "start": "python3 -m http.server 8000",
+    "stamp": "node scripts/stamp-version.js",
+    "install-hooks": "cp scripts/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit"
   }
 }
