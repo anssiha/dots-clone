@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SIZE, MOVES, createGame, extendPath, findLoops, clearSet, applyMove,
+  SIZE, MOVES, createGame, extendPath, findLoops, clearSet, applyMove, hasMove, shuffleIfStuck,
 } from './game.js';
 
 const cell = (r, c) => ({ r, c });
@@ -113,4 +113,26 @@ test('createGame accepts unlimited moves', () => {
   game.grid = gridOf(() => 1);
   applyMove(game, [cell(0, 0), cell(0, 1)]);
   assert.equal(game.moves, Infinity);
+});
+
+test('hasMove and shuffleIfStuck', () => {
+  // No two neighbours share a color.
+  const stuck = () => gridOf((r, c) => (r * 2 + c) % 5);
+  assert.equal(hasMove(stuck()), false);
+  assert.equal(hasMove(gridOf(() => 1)), true);
+
+  let seed = 1;
+  const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const game = createGame(rng);
+  game.grid = stuck();
+  const before = game.grid.flat().sort();
+  assert.equal(shuffleIfStuck(game), true);
+  assert.ok(hasMove(game.grid));
+  assert.deepEqual(game.grid.flat().sort(), before, 'same dots, new places');
+  assert.equal(shuffleIfStuck(game), false);
+
+  game.grid = stuck();
+  game.rng = () => 0;
+  shuffleIfStuck(game);
+  assert.ok(hasMove(game.grid), 'even a useless rng cannot leave the board stuck');
 });

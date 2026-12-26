@@ -1,7 +1,8 @@
-import { createGame, extendPath, applyMove, MOVES } from './game.js';
+import { createGame, extendPath, applyMove, shuffleIfStuck, MOVES } from './game.js';
 import { createRenderer } from './render.js';
 import { registerServiceWorker } from './pwa.js';
 import { serializeSave, parseSave } from './save.js';
+import { parseStats, recordMove, recordResult } from './stats.js';
 import {
   unlockAudio, isMuted, setMuted,
   playSelect, playBacktrack, playPop, playLoop, playGameOver,
@@ -14,10 +15,11 @@ import {
 //         earns more, highest score wins. Each gap between thresholds is
 //         `bonusGrowth` points longer than the last, so the game always ends.
 const MODES = {
-  moves: { bestKey: 'dots.best', moves: MOVES },
-  time: { bestKey: 'dots.best.time', durationMs: 60000 },
-  sprint: { bestKey: 'dots.best.sprint', target: 300 },
+  moves: { name: 'Siirrot', bestKey: 'dots.best', moves: MOVES },
+  time: { name: 'Aikapeli', bestKey: 'dots.best.time', durationMs: 60000 },
+  sprint: { name: 'Pikamatka', bestKey: 'dots.best.sprint', target: 300 },
   rush: {
+    name: 'Aikalisä',
     bestKey: 'dots.best.rush',
     startMs: 30000,
     bonusEvery: 50,
@@ -29,6 +31,7 @@ const MODES = {
 
 const HELP_SEEN_KEY = 'dots.help-seen';
 const SAVE_KEY = 'dots.save';
+const STATS_KEY = 'dots.stats';
 
 const canvas = document.getElementById('canvas');
 const scoreEl = document.getElementById('score');
@@ -51,6 +54,11 @@ const muteBtn = document.getElementById('mute');
 const helpScreen = document.getElementById('help');
 const helpBtn = document.getElementById('help-btn');
 const helpCloseBtn = document.getElementById('help-close');
+const shareBtn = document.getElementById('share');
+const statsScreen = document.getElementById('stats');
+const statsBody = document.getElementById('stats-body');
+const statsBtn = document.getElementById('stats-btn');
+const statsCloseBtn = document.getElementById('stats-close');
 const updateBar = document.getElementById('update');
 const updateBtn = document.getElementById('update-btn');
 
@@ -68,6 +76,7 @@ let extraMs = 0; // rush: time earned so far
 let nextBonusAt = 0; // rush: score that earns the next time bonus
 let bonusGap = 0; // rush: points between the last threshold and nextBonusAt
 let best = 0;
+let shareText = ''; // result of the last finished game
 
 const mode = () => MODES[modeId];
 
@@ -144,6 +153,22 @@ function loadSave() {
   }
 }
 
+function loadStats() {
+  try {
+    return parseStats(localStorage.getItem(STATS_KEY));
+  } catch {
+    return parseStats(null);
+  }
+}
+
+function saveStats(stats) {
+  try {
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  } catch {
+    // Storage may be blocked; statistics are then not kept.
+  }
+}
+
 function formatTime(ms) {
   const tenths = Math.floor(ms / 100);
   const minutes = Math.floor(tenths / 600);
@@ -203,8 +228,54 @@ function restoreGame(saved) {
   bonusGap = saved.bonusGap;
   startedAt = performance.now() - saved.elapsedMs;
   pausedAt = performance.now();
+  shuffleIfStuck(game);
   renderer.sync(game.grid);
   updateHud();
+}
+
+function addElement(parent, tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+
+function showStats() {
+  const stats = loadStats();
+  statsBody.replaceChildren();
+  addElement(statsBody, 'p', `Pisin polku: ${stats.longestPath || '–'}`);
+  addElement(statsBody, 'p', `Suurin siirto: ${stats.biggestGain || '–'}`);
+  for (const [id, m] of Object.entries(MODES)) {
+    addElement(statsBody, 'h2', m.name);
+    let list = stats.top[id] ?? [];
+    const oldBest = loadBest(m.bestKey);
+    if (list.length === 0 && oldBest > 0) list = [oldBest];
+    if (list.length === 0) {
+      addElement(statsBody, 'p', 'Ei vielä tuloksia');
+      continue;
+    }
+    const ol = addElement(statsBody, 'ol', '');
+    for (const value of list) addElement(ol, 'li', m.target ? formatTime(value) : `${value} pistettä`);
+  }
+  statsScreen.hidden = false;
+}
+
+async function shareResult() {
+  const url = location.origin + location.pathname;
+  if (navigator.share) {
+    try {
+      await navigator.share({ text: shareText, url });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return; // the player closed the share sheet
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(`${shareText} ${url}`);
+    shareBtn.textContent = 'Kopioitu!';
+  } catch {
+    shareBtn.textContent = 'Jakaminen ei onnistunut';
+  }
 }
 
 function updateMuteButton() {
@@ -217,6 +288,11 @@ function endGame() {
   const m = mode();
   const value = m.target ? finishMs : game.score;
   const isNewBest = m.target ? (best === 0 || value < best) : value > best;
+  saveStats(recordResult(loadStats(), modeId, value, { lowerIsBetter: Boolean(m.target), previousBest: best }));
+  shareText = m.target
+    ? `Plink · ${m.name}: ${m.target} pistettä ajassa ${formatTime(value)}.`
+    : `Plink · ${m.name}: ${value} pistettä.`;
+  shareBtn.textContent = 'Jaa tulos';
   if (isNewBest) {
     best = value;
     saveBest(m.bestKey, best);
@@ -262,6 +338,7 @@ async function commit() {
   if (m.startMs) awardTime(m, result);
   if (over) clearSave();
   else saveGame();
+  saveStats(recordMove(loadStats(), result));
 
   if (navigator.vibrate) navigator.vibrate(10);
   const last = result.cleared[result.cleared.length - 1];
@@ -271,6 +348,11 @@ async function commit() {
   updateHud();
   await renderer.pop(result.cleared, { loop: result.loop, color });
   await renderer.fall(result.falls, game.grid);
+  if (!over && shuffleIfStuck(game)) {
+    renderer.sync(game.grid);
+    renderer.floatText('Sekoitus', 2.5, 2.5);
+    saveGame();
+  }
   busy = false;
   if (over) endGame();
 }
@@ -368,6 +450,14 @@ muteBtn.addEventListener('click', () => {
   setMuted(!isMuted());
   unlockAudio();
   updateMuteButton();
+});
+
+shareBtn.addEventListener('click', shareResult);
+
+statsBtn.addEventListener('click', showStats);
+
+statsCloseBtn.addEventListener('click', () => {
+  statsScreen.hidden = true;
 });
 
 helpBtn.addEventListener('click', () => {

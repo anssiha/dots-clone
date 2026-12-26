@@ -14,7 +14,32 @@ export function createGame(rng = Math.random, moves = MOVES) {
   for (let r = 0; r < SIZE; r++) {
     grid.push(Array.from({ length: SIZE }, () => randomColor(rng)));
   }
-  return { grid, score: 0, moves, rng };
+  const game = { grid, score: 0, moves, rng };
+  shuffleIfStuck(game);
+  return game;
+}
+
+// True when at least two neighbouring dots share a color.
+export function hasMove(grid) {
+  return grid.some((row, r) => row.some((color, c) =>
+    (c + 1 < SIZE && row[c + 1] === color) || (r + 1 < SIZE && grid[r + 1][c] === color)));
+}
+
+// Rearranges the dots when no move is possible. Returns true if it did.
+export function shuffleIfStuck(game) {
+  const { grid, rng } = game;
+  if (hasMove(grid)) return false;
+  const colors = grid.flat();
+  for (let attempt = 0; attempt < 20 && !hasMove(grid); attempt++) {
+    for (let i = colors.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [colors[i], colors[j]] = [colors[j], colors[i]];
+    }
+    colors.forEach((color, i) => { grid[Math.floor(i / SIZE)][i % SIZE] = color; });
+  }
+  // Last resort, so the board can never stay stuck.
+  if (!hasMove(grid)) grid[0][1] = grid[0][0];
+  return true;
 }
 
 function randomColor(rng) {
@@ -95,7 +120,7 @@ export function clearSet(grid, path) {
 }
 
 // Commits a path. Mutates `game`. Returns what the renderer needs to animate:
-//  cleared: cells removed, gained: points (incl. long-path bonus), loop: boolean,
+//  cleared: cells removed, length: distinct dots in the path, gained: points (incl. long-path bonus), loop: boolean,
 //  falls: [{ c, fromR, toR, color }] (fromR < 0 for newly spawned dots)
 export function applyMove(game, path) {
   if (path.length < 2 || game.moves <= 0) return null;
@@ -127,5 +152,5 @@ export function applyMove(game, path) {
 
   game.score += gained;
   game.moves -= 1;
-  return { cleared, gained, bonus, loop, falls };
+  return { cleared, length: uniqueInPath, gained, bonus, loop, falls };
 }

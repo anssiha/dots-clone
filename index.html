@@ -33,6 +33,7 @@
       <p><span id="result-label">Pisteet</span>: <strong id="final-score">0</strong></p>
       <p id="new-best" hidden>Uusi ennätys!</p>
       <button id="restart" type="button">Pelaa uudelleen</button>
+      <button id="share" class="secondary" type="button">Jaa tulos</button>
       <button id="to-menu" class="secondary" type="button">Valikko</button>
     </div>
   </div>
@@ -53,6 +54,7 @@
         <strong>Aikalisä</strong><span>Alussa 30 s. Pisteet ja silmukat antavat lisää aikaa</span>
       </button>
       <button id="help-btn" class="secondary" type="button">Ohjeet</button>
+      <button id="stats-btn" class="secondary" type="button">Tilastot</button>
       <button id="menu-close" class="secondary" type="button">Sulje</button>
     </div>
   </div>
@@ -84,6 +86,13 @@
         <li><strong>Pikamatka:</strong> kerää 300 pistettä mahdollisimman nopeasti. Pienin aika on paras.</li>
       </ul>
       <button id="help-close" type="button">Selvä</button>
+    </div>
+  </div>
+  <div id="stats" class="scrim" hidden>
+    <div class="card help-card">
+      <h1>Tilastot</h1>
+      <div id="stats-body"></div>
+      <button id="stats-close" type="button">Sulje</button>
     </div>
   </div>
   <div id="update" hidden>

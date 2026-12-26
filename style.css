@@ -243,3 +243,14 @@ button.secondary {
   0% { opacity: 1; transform: translate(-50%, 0); }
   100% { opacity: 0; transform: translate(-50%, 14px); }
 }
+
+.scrim .card {
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.help-card ol {
+  margin: 0;
+  padding-left: 24px;
+  line-height: 1.4;
+}
