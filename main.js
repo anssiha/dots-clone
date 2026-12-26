@@ -9,10 +9,19 @@ import {
 // moves:  fixed number of moves, highest score wins
 // time:   fixed time, highest score wins
 // sprint: reach a score as fast as possible, lowest time wins
+// rush:   start with little time; every `bonusEvery` points and every loop
+//         earns more, highest score wins
 const MODES = {
   moves: { bestKey: 'dots.best', moves: MOVES },
   time: { bestKey: 'dots.best.time', durationMs: 60000 },
   sprint: { bestKey: 'dots.best.sprint', target: 300 },
+  rush: {
+    bestKey: 'dots.best.rush',
+    startMs: 30000,
+    bonusEvery: 50,
+    bonusMs: 10000,
+    loopBonusMs: 3000,
+  },
 };
 
 const HELP_SEEN_KEY = 'dots.help-seen';
@@ -21,6 +30,7 @@ const canvas = document.getElementById('canvas');
 const scoreEl = document.getElementById('score');
 const movesLabelEl = document.getElementById('moves-label');
 const movesEl = document.getElementById('moves');
+const bonusPopEl = document.getElementById('bonus-pop');
 const bestEl = document.getElementById('best');
 const overlay = document.getElementById('overlay');
 const resultTitleEl = document.getElementById('result-title');
@@ -49,9 +59,19 @@ let busy = false;
 let over = false; // game has ended or is ending once animations finish
 let startedAt = null; // set on the first touch, so thinking time is free
 let finishMs = null; // sprint: time at which the target was reached
+let extraMs = 0; // rush: time earned so far
+let nextBonusAt = 0; // rush: score that earns the next time bonus
 let best = 0;
 
 const mode = () => MODES[modeId];
+
+// Total time available in a timed mode, or null when the mode has no clock limit.
+function timeLimitMs() {
+  const m = mode();
+  if (m.durationMs) return m.durationMs;
+  if (m.startMs) return m.startMs + extraMs;
+  return null;
+}
 
 function loadBest(key) {
   try {
@@ -83,10 +103,12 @@ function formatTime(ms) {
 
 function updateHud() {
   const m = mode();
-  scoreEl.textContent = m.target ? `${game.score}/${m.target}` : game.score;
-  if (m.durationMs) {
+  const goal = m.target ?? (m.startMs ? nextBonusAt : null);
+  scoreEl.textContent = goal ? `${game.score}/${goal}` : game.score;
+  const limit = timeLimitMs();
+  if (limit !== null) {
     movesLabelEl.textContent = 'Aika';
-    movesEl.textContent = Math.max(0, Math.ceil((m.durationMs - elapsedMs()) / 1000));
+    movesEl.textContent = Math.max(0, Math.ceil((limit - elapsedMs()) / 1000));
   } else if (m.target) {
     movesLabelEl.textContent = 'Aika';
     movesEl.textContent = formatTime(elapsedMs());
@@ -105,6 +127,9 @@ function startGame(id = modeId) {
   over = false;
   startedAt = null;
   finishMs = null;
+  extraMs = 0;
+  nextBonusAt = mode().bonusEvery ?? 0;
+  bonusPopEl.textContent = '';
   best = loadBest(mode().bestKey);
   renderer.setPath(path);
   renderer.sync(game.grid);
@@ -134,6 +159,21 @@ function endGame() {
   overlay.hidden = false;
 }
 
+// Rush mode: add time for loops and for every `bonusEvery` points reached.
+function awardTime(m, result) {
+  let earned = result.loop ? m.loopBonusMs : 0;
+  while (game.score >= nextBonusAt) {
+    earned += m.bonusMs;
+    nextBonusAt += m.bonusEvery;
+  }
+  if (earned === 0) return;
+  extraMs += earned;
+  bonusPopEl.textContent = `+${earned / 1000} s`;
+  bonusPopEl.classList.remove('show');
+  void bonusPopEl.offsetWidth; // restart the CSS animation
+  bonusPopEl.classList.add('show');
+}
+
 async function commit() {
   const color = path.length > 0 ? game.grid[path[0].r][path[0].c] : 0;
   const result = applyMove(game, path);
@@ -148,6 +188,7 @@ async function commit() {
     over = true;
   }
   if (game.moves <= 0) over = true;
+  if (m.startMs) awardTime(m, result);
 
   if (navigator.vibrate) navigator.vibrate(10);
   const last = result.cleared[result.cleared.length - 1];
@@ -165,8 +206,8 @@ async function commit() {
 function tick() {
   if (startedAt === null || over) return;
   updateHud();
-  const { durationMs } = mode();
-  if (durationMs && elapsedMs() >= durationMs) {
+  const limit = timeLimitMs();
+  if (limit !== null && elapsedMs() >= limit) {
     over = true;
     path = [];
     renderer.setPath(path);

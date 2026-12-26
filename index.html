@@ -18,7 +18,7 @@
 <body>
   <header id="hud">
     <div class="stat"><span class="label">Pisteet</span><span id="score">0</span></div>
-    <div class="stat"><span class="label" id="moves-label">Siirrot</span><span id="moves">30</span></div>
+    <div class="stat"><span class="label" id="moves-label">Siirrot</span><span id="moves">30</span><span id="bonus-pop" class="bonus-pop"></span></div>
     <div class="stat"><span class="label">Paras</span><span id="best">0</span></div>
     <div class="tools">
       <button id="mute" class="icon-btn" type="button" aria-label="Äänet"></button>
@@ -49,6 +49,9 @@
       <button class="mode-btn" data-mode="sprint" type="button">
         <strong>Pikamatka</strong><span>300 pistettä mahdollisimman nopeasti</span>
       </button>
+      <button class="mode-btn" data-mode="rush" type="button">
+        <strong>Aikalisä</strong><span>Alussa 30 s. Pisteet ja silmukat antavat lisää aikaa</span>
+      </button>
       <button id="help-btn" class="secondary" type="button">Ohjeet</button>
       <button id="menu-close" class="secondary" type="button">Sulje</button>
     </div>
@@ -77,6 +80,7 @@
       <ul>
         <li><strong>Siirrot:</strong> 30 siirtoa. Kerää mahdollisimman monta pistettä.</li>
         <li><strong>Aikapeli:</strong> 60 sekuntia. Kello alkaa ensimmäisestä kosketuksesta.</li>
+        <li><strong>Aikalisä:</strong> alussa 30 sekuntia. Joka 50. piste antaa +10 sekuntia ja silmukka +3 sekuntia. Peli loppuu, kun aika loppuu.</li>
         <li><strong>Pikamatka:</strong> kerää 300 pistettä mahdollisimman nopeasti. Pienin aika on paras.</li>
       </ul>
       <button id="help-close" type="button">Selvä</button>
