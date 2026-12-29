@@ -6,6 +6,9 @@ const POP_MS = 160;
 const FALL_MS = 280;
 const PULSE_MS = 260;
 const FLASH_MS = 450;
+// Keeps the outer dots away from the screen edge, where the system back/forward
+// swipe gesture would otherwise steal the touch.
+const EDGE_GUTTER = 24; // CSS px
 const HIT_RADIUS = 0.4; // fraction of a cell, measured from the dot center
 
 const easeOut = (t) => 1 - (1 - t) ** 3;
@@ -41,7 +44,7 @@ export function createRenderer(canvas) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cell = Math.floor(Math.min(w, h) / SIZE);
+    cell = Math.floor((Math.min(w, h) - 2 * EDGE_GUTTER) / SIZE);
     originX = (w - cell * SIZE) / 2;
     originY = (h - cell * SIZE) / 2;
   }
