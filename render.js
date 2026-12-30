@@ -1,6 +1,6 @@
 import { SIZE, clearSet, findLoops } from './game.js';
 
-export const PALETTE = ['#e4572e', '#29b6f6', '#f9c80e', '#43aa8b', '#b565d9'];
+export const PALETTE = ['#e4572e', '#3d7cff', '#f9c80e', '#5cc84a', '#b565d9'];
 
 const POP_MS = 160;
 const FALL_MS = 280;
